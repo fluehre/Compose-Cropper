@@ -2,7 +2,10 @@ package com.smarttoolfactory.cropper.state
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.smarttoolfactory.cropper.model.CropData
 import com.smarttoolfactory.cropper.settings.CropProperties
 import com.smarttoolfactory.cropper.settings.CropType
 
@@ -24,11 +27,13 @@ fun rememberCropState(
     containerSize: IntSize,
     drawAreaSize: IntSize,
     cropProperties: CropProperties,
+    onCropStateChanged: ((CropData) -> Unit)?,
     vararg keys: Any?
 ): CropState {
 
     // Properties of crop state
     val handleSize = cropProperties.handleSize
+    val minHandleHitbox = with(LocalDensity.current) { 44.dp.toPx() }
     val cropType = cropProperties.cropType
     val aspectRatio = cropProperties.aspectRatio
     val overlayRatio = cropProperties.overlayRatio
@@ -54,7 +59,8 @@ fun rememberCropState(
                     zoomable = zoomable,
                     pannable = pannable,
                     rotatable = rotatable,
-                    limitPan = false
+                    limitPan = false,
+                    onCropStateChanged = onCropStateChanged
                 )
             }
             else -> {
@@ -67,6 +73,7 @@ fun rememberCropState(
                     overlayRatio = overlayRatio,
                     maxZoom = maxZoom,
                     handleSize = handleSize,
+                    minHandleHitbox = minHandleHitbox,
                     fling = fling,
                     zoomable = zoomable,
                     pannable = pannable,
@@ -74,6 +81,7 @@ fun rememberCropState(
                     limitPan = true,
                     fixedAspectRatio = fixedAspectRatio,
                     minDimension = minDimension,
+                    onCropStateChanged = onCropStateChanged
                 )
             }
         }

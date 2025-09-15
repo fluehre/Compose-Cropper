@@ -3,6 +3,7 @@ package com.smarttoolfactory.cropper.model
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import java.io.Serializable
 
 
 /**
@@ -18,4 +19,4 @@ data class CropData(
     val rotation: Float = 0f,
     val overlayRect: Rect,
     val cropRect: Rect
-)
+): Serializable

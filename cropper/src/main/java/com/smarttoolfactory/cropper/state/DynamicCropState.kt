@@ -8,6 +8,7 @@ import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.IntSize
 import com.smarttoolfactory.cropper.TouchRegion
 import com.smarttoolfactory.cropper.model.AspectRatio
+import com.smarttoolfactory.cropper.model.CropData
 import com.smarttoolfactory.cropper.settings.CropProperties
 import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
@@ -34,6 +35,7 @@ import kotlin.math.roundToInt
  */
 class DynamicCropState internal constructor(
     private var handleSize: Float,
+    private val minHandleHitbox: Float,
     imageSize: IntSize,
     containerSize: IntSize,
     drawAreaSize: IntSize,
@@ -46,7 +48,8 @@ class DynamicCropState internal constructor(
     rotatable: Boolean,
     limitPan: Boolean,
     private val fixedAspectRatio: Boolean,
-    private val minDimension: IntSize?
+    private val minDimension: IntSize?,
+    onCropStateChanged: ((CropData) -> Unit)?
 ) : CropState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -58,7 +61,8 @@ class DynamicCropState internal constructor(
     zoomable = zoomable,
     pannable = pannable,
     rotatable = rotatable,
-    limitPan = limitPan
+    limitPan = limitPan,
+    onCropStateChanged = onCropStateChanged
 ) {
 
     /**
@@ -106,7 +110,7 @@ class DynamicCropState internal constructor(
         touchRegion = getTouchRegion(
             position = touchPositionOnScreen,
             rect = overlayRect,
-            threshold = handleSize
+            threshold = maxOf(handleSize, minHandleHitbox)
         )
 
         // This is the difference between touch position and edge
@@ -242,6 +246,8 @@ class DynamicCropState internal constructor(
                 animateTransformationToOverlayBounds(overlayRect, animate = true)
             }
         }
+
+        onCropStateChanged?.invoke(cropData)
     }
 
     override suspend fun onDoubleTap(
@@ -277,6 +283,8 @@ class DynamicCropState internal constructor(
             animateTransformationToOverlayBounds(overlayRect, false)
         }
         onAnimationEnd()
+
+        onCropStateChanged?.invoke(cropData)
     }
 
 

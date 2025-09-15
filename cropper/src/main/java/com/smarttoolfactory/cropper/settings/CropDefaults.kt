@@ -67,7 +67,8 @@ object CropDefaults {
     fun style(
         drawOverlay: Boolean = true,
         drawGrid: Boolean = true,
-        strokeWidth: Dp = 1.dp,
+        gridStrokeWidth: Dp = 1.dp,
+        handleStrokeWidth: Dp = gridStrokeWidth * 2,
         overlayColor: Color = DefaultOverlayColor,
         handleColor: Color = DefaultHandleColor,
         backgroundColor: Color = DefaultBackgroundColor
@@ -75,7 +76,8 @@ object CropDefaults {
         return CropStyle(
             drawOverlay = drawOverlay,
             drawGrid = drawGrid,
-            strokeWidth = strokeWidth,
+            gridStrokeWidth = gridStrokeWidth,
+            handleStrokeWidth = handleStrokeWidth,
             overlayColor = overlayColor,
             handleColor = handleColor,
             backgroundColor = backgroundColor
@@ -114,7 +116,8 @@ data class CropProperties internal constructor(
 data class CropStyle internal constructor(
     val drawOverlay: Boolean,
     val drawGrid: Boolean,
-    val strokeWidth: Dp,
+    val gridStrokeWidth: Dp,
+    val handleStrokeWidth: Dp,
     val overlayColor: Color,
     val handleColor: Color,
     val backgroundColor: Color,

@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smarttoolfactory.colorpicker.dialog.ColorPickerRingDiamondHSLDialog
+import com.smarttoolfactory.composecropper.preferences.ColorSelection
 import com.smarttoolfactory.cropper.settings.CropStyle
 import com.smarttoolfactory.cropper.settings.CropType
 
@@ -30,7 +31,7 @@ internal fun CropStyleSelectionMenu(
 
     BaseSheet {
         val drawOverlayEnabled = cropStyle.drawOverlay
-        val overlayStrokeWidth = cropStyle.strokeWidth
+        val overlayStrokeWidth = cropStyle.gridStrokeWidth
         val overlayColor = cropStyle.overlayColor
         val handleColor = cropStyle.handleColor
         val backgroundColor = cropStyle.backgroundColor
@@ -64,12 +65,12 @@ internal fun CropStyleSelectionMenu(
         ) {
 
             Column {
-                Title("StrokeWidth", fontSize = 16.sp)
+                Title("Grid Stroke Width", fontSize = 16.sp)
                 DpSliderSelection(
                     value = overlayStrokeWidth,
                     onValueChange = {
                         onCropStyleChange(
-                            cropStyle.copy(strokeWidth = it)
+                            cropStyle.copy(gridStrokeWidth = it)
                         )
                     },
                     lowerBound = .5.dp,

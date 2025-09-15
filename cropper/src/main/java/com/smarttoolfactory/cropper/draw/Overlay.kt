@@ -36,15 +36,17 @@ internal fun DrawingOverlay(
     transparentColor: Color,
     overlayColor: Color,
     handleColor: Color,
-    strokeWidth: Dp,
+    gridStrokeWidth: Dp,
     drawHandles: Boolean,
     handleSize: Float,
+    handleStrokeWidth: Dp,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?
 ) {
     val density = LocalDensity.current
     val layoutDirection: LayoutDirection = LocalLayoutDirection.current
 
-    val strokeWidthPx = LocalDensity.current.run { strokeWidth.toPx() }
+    val strokeWidthPx = density.run { gridStrokeWidth.toPx() }
+    val handleStrokeWidthPx = density.run { handleStrokeWidth.toPx() }
 
     val pathHandles = remember {
         Path()
@@ -69,6 +71,7 @@ internal fun DrawingOverlay(
                 drawHandles = drawHandles,
                 handleSize = handleSize,
                 pathHandles = pathHandles,
+                handleStrokeWidth = handleStrokeWidthPx,
                 outline = outline,
                 onDrawGrid = onDrawGrid,
             )
@@ -94,6 +97,7 @@ internal fun DrawingOverlay(
                 drawHandles = drawHandles,
                 handleSize = handleSize,
                 pathHandles = pathHandles,
+                handleStrokeWidth = handleStrokeWidthPx,
                 path = path,
                 onDrawGrid = onDrawGrid,
             )
@@ -113,6 +117,7 @@ internal fun DrawingOverlay(
                 drawHandles = drawHandles,
                 handleSize = handleSize,
                 pathHandles = pathHandles,
+                handleStrokeWidth = handleStrokeWidthPx,
                 image = imageBitmap,
                 onDrawGrid = onDrawGrid,
             )
@@ -133,6 +138,7 @@ private fun DrawingOverlayImpl(
     drawHandles: Boolean,
     handleSize: Float,
     pathHandles: Path,
+    handleStrokeWidth: Float,
     outline: Outline,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -147,6 +153,7 @@ private fun DrawingOverlayImpl(
             strokeWidth,
             drawHandles,
             handleSize,
+            handleStrokeWidth,
             pathHandles,
             onDrawGrid,
         ) {
@@ -168,6 +175,7 @@ private fun DrawingOverlayImpl(
     drawHandles: Boolean,
     handleSize: Float,
     pathHandles: Path,
+    handleStrokeWidth: Float,
     path: Path,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -182,6 +190,7 @@ private fun DrawingOverlayImpl(
             strokeWidth,
             drawHandles,
             handleSize,
+            handleStrokeWidth,
             pathHandles,
             onDrawGrid,
         ) {
@@ -203,6 +212,7 @@ private fun DrawingOverlayImpl(
     drawHandles: Boolean,
     handleSize: Float,
     pathHandles: Path,
+    handleStrokeWidth: Float,
     image: ImageBitmap,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -217,6 +227,7 @@ private fun DrawingOverlayImpl(
             strokeWidth,
             drawHandles,
             handleSize,
+            handleStrokeWidth,
             pathHandles,
             onDrawGrid,
         ) {
@@ -232,9 +243,10 @@ private fun DrawScope.drawOverlay(
     transparentColor: Color,
     overlayColor: Color,
     handleColor: Color,
-    strokeWidth: Float,
+    gridStrokeWidth: Float,
     drawHandles: Boolean,
     handleSize: Float,
+    handleStrokeWidth: Float,
     pathHandles: Path,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
     drawBlock: DrawScope.() -> Unit,
@@ -251,11 +263,11 @@ private fun DrawScope.drawOverlay(
 
         if (drawGrid) {
             if (onDrawGrid != null) {
-                onDrawGrid(rect, strokeWidth, overlayColor)
+                onDrawGrid(rect, gridStrokeWidth, overlayColor)
             } else {
                 drawGrid(
                     rect = rect,
-                    strokeWidth = strokeWidth,
+                    strokeWidth = gridStrokeWidth,
                     color = overlayColor,
                 )
             }
@@ -267,7 +279,7 @@ private fun DrawScope.drawOverlay(
             topLeft = rect.topLeft,
             size = rect.size,
             color = overlayColor,
-            style = Stroke(width = strokeWidth)
+            style = Stroke(width = gridStrokeWidth)
         )
 
         if (drawHandles) {
@@ -280,7 +292,7 @@ private fun DrawScope.drawOverlay(
                 path = pathHandles,
                 color = handleColor,
                 style = Stroke(
-                    width = strokeWidth * 2,
+                    width = handleStrokeWidth,
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round
                 )

@@ -57,7 +57,8 @@ abstract class CropState internal constructor(
     zoomable: Boolean = true,
     pannable: Boolean = true,
     rotatable: Boolean = false,
-    limitPan: Boolean = false
+    limitPan: Boolean = false,
+    internal val onCropStateChanged: ((CropData) -> Unit)?
 ) : TransformState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -332,6 +333,17 @@ abstract class CropState internal constructor(
         resetTracking()
 
         drawAreaRect = updateImageDrawRectFromTransformation()
+    }
+
+    internal suspend fun resetToData(data: CropData) {
+        snapOverlayRectTo(data.overlayRect)
+        snapPanXto(data.pan.x)
+        snapPanYto(data.pan.y)
+        snapZoomTo(data.zoom)
+        snapRotationTo(data.rotation)
+        drawAreaRect = updateImageDrawRectFromTransformation()
+        animateTransformationToOverlayBounds(data.overlayRect, animate = false)
+        onCropStateChanged?.invoke(data)
     }
 
     /**

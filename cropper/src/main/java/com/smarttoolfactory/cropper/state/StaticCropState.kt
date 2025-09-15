@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.unit.IntSize
 import com.smarttoolfactory.cropper.model.AspectRatio
+import com.smarttoolfactory.cropper.model.CropData
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -33,7 +34,8 @@ class StaticCropState internal constructor(
     zoomable: Boolean = true,
     pannable: Boolean = true,
     rotatable: Boolean = false,
-    limitPan: Boolean = false
+    limitPan: Boolean = false,
+    onCropStateChanged: ((CropData) -> Unit)?
 ) : CropState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -45,7 +47,8 @@ class StaticCropState internal constructor(
     zoomable = zoomable,
     pannable = pannable,
     rotatable = rotatable,
-    limitPan = limitPan
+    limitPan = limitPan,
+    onCropStateChanged = onCropStateChanged
 ) {
 
     override suspend fun onDown(change: PointerInputChange) = Unit
@@ -106,6 +109,8 @@ class StaticCropState internal constructor(
 
             animateTransformationToOverlayBounds(overlayRect, animate = true)
         }
+
+        onCropStateChanged?.invoke(cropData)
     }
 
     // Double Tap
@@ -123,5 +128,7 @@ class StaticCropState internal constructor(
         drawAreaRect = updateImageDrawRectFromTransformation()
         animateTransformationToOverlayBounds(overlayRect, true)
         onAnimationEnd()
+
+        onCropStateChanged?.invoke(cropData)
     }
 }

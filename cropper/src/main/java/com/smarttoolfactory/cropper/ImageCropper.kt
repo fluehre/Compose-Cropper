@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -29,12 +30,14 @@ import com.smarttoolfactory.cropper.draw.DrawingOverlay
 import com.smarttoolfactory.cropper.draw.ImageDrawCanvas
 import com.smarttoolfactory.cropper.image.ImageWithConstraints
 import com.smarttoolfactory.cropper.image.getScaledImageBitmap
+import com.smarttoolfactory.cropper.model.CropData
 import com.smarttoolfactory.cropper.model.CropOutline
 import com.smarttoolfactory.cropper.settings.CropDefaults
 import com.smarttoolfactory.cropper.settings.CropProperties
 import com.smarttoolfactory.cropper.settings.CropStyle
 import com.smarttoolfactory.cropper.settings.CropType
 import com.smarttoolfactory.cropper.state.DynamicCropState
+import com.smarttoolfactory.cropper.state.cropData
 import com.smarttoolfactory.cropper.state.rememberCropState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -50,7 +53,10 @@ fun ImageCropper(
     filterQuality: FilterQuality = DrawScope.DefaultFilterQuality,
     crop: Boolean = false,
     backgroundColor: Color = Color.Black,
-    onCropStart: () -> Unit,
+    animateVisibility: Boolean = true,
+    snapToState: MutableState<CropData?>? = null,
+    onCropStateChanged: ((CropData) -> Unit)? = null,
+    onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)? = null,
 ) {
@@ -105,7 +111,6 @@ fun ImageCropper(
         // overlay aspect ratio changes
         val resetKeys =
             getResetKeys(
-                scaledImageBitmap,
                 imageWidthPx,
                 imageHeightPx,
                 contentScale,
@@ -113,13 +118,43 @@ fun ImageCropper(
                 fixedAspectRatio
             )
 
+        val cropData = rememberSaveable(resetKeys) {
+            mutableStateOf<CropData?>(null)
+        }
+
         val cropState = rememberCropState(
             imageSize = IntSize(bitmapWidth, bitmapHeight),
             containerSize = IntSize(containerWidthPx, containerHeightPx),
             drawAreaSize = IntSize(imageWidthPx, imageHeightPx),
             cropProperties = cropProperties,
-            keys = resetKeys
+            keys = resetKeys,
+            onCropStateChanged = {
+                if (cropData.value != it) {
+                    cropData.value = it
+                    onCropStateChanged?.invoke(it)
+                }
+            }
         )
+
+        LaunchedEffect(Unit) {
+            cropData.value?.let { cropData ->
+                // Saved state restoration
+                cropState.resetToData(cropData)
+            } ?: run {
+                // First init; no saved state
+                onCropStateChanged?.invoke(cropState.cropData)
+            }
+        }
+
+        // Allow client to force a given crop state (e.g. for undo/redo functionality)
+        LaunchedEffect(snapToState?.value) {
+            snapToState?.value?.let {
+                if (it != cropState.cropData) {
+                    cropState.resetToData(it)
+                }
+                snapToState.value = null
+            }
+        }
 
         val isHandleTouched by remember(cropState) {
             derivedStateOf {
@@ -161,16 +196,19 @@ fun ImageCropper(
         }
 
         /// Create a MutableTransitionState<Boolean> for the AnimatedVisibility.
-        var visible by remember { mutableStateOf(false) }
+        var visible by remember { mutableStateOf(!animateVisibility) }
 
         LaunchedEffect(Unit) {
-            delay(100)
-            visible = true
+            if (animateVisibility) {
+                delay(100)
+                visible = true
+            }
         }
 
         ImageCropper(
             modifier = imageModifier,
             visible = visible,
+            animateVisibility = animateVisibility,
             imageBitmap = imageBitmap,
             containerWidth = containerWidth,
             containerHeight = containerHeight,
@@ -193,6 +231,7 @@ fun ImageCropper(
 private fun ImageCropper(
     modifier: Modifier,
     visible: Boolean,
+    animateVisibility: Boolean,
     imageBitmap: ImageBitmap,
     containerWidth: Dp,
     containerHeight: Dp,
@@ -215,7 +254,7 @@ private fun ImageCropper(
 
         AnimatedVisibility(
             visible = visible,
-            enter = scaleIn(tween(500))
+            enter = scaleIn(tween(if (animateVisibility) 500 else 0))
         ) {
 
             ImageCropperImpl(
@@ -287,7 +326,8 @@ private fun ImageCropperImpl(
         val overlayColor = cropStyle.overlayColor
         val handleColor = cropStyle.handleColor
         val drawHandles = cropType == CropType.Dynamic
-        val strokeWidth = cropStyle.strokeWidth
+        val strokeWidth = cropStyle.gridStrokeWidth
+        val handleStrokeWidth = cropStyle.handleStrokeWidth
 
         DrawingOverlay(
             modifier = Modifier.size(containerWidth, containerHeight),
@@ -297,9 +337,10 @@ private fun ImageCropperImpl(
             drawGrid = drawGrid,
             overlayColor = overlayColor,
             handleColor = handleColor,
-            strokeWidth = strokeWidth,
+            gridStrokeWidth = strokeWidth,
             drawHandles = drawHandles,
             handleSize = handleSize,
+            handleStrokeWidth = handleStrokeWidth,
             transparentColor = transparentColor,
             onDrawGrid = onDrawGrid,
         )
@@ -313,7 +354,7 @@ private fun Crop(
     scaledImageBitmap: ImageBitmap,
     cropRect: Rect,
     cropOutline: CropOutline,
-    onCropStart: () -> Unit,
+    onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
     requiredSize: IntSize?,
     rotation: Float
@@ -350,8 +391,7 @@ private fun Crop(
             }
                 .flowOn(Dispatchers.Default)
                 .onStart {
-                    onCropStart()
-                    delay(400)
+                    onCropStart(cropRect)
                 }
                 .onEach {
                     onCropSuccess(it)
@@ -363,14 +403,12 @@ private fun Crop(
 
 @Composable
 private fun getResetKeys(
-    scaledImageBitmap: ImageBitmap,
     imageWidthPx: Int,
     imageHeightPx: Int,
     contentScale: ContentScale,
     cropType: CropType,
     fixedAspectRatio: Boolean,
 ) = remember(
-    scaledImageBitmap,
     imageWidthPx,
     imageHeightPx,
     contentScale,
@@ -378,7 +416,6 @@ private fun getResetKeys(
     fixedAspectRatio,
 ) {
     arrayOf(
-        scaledImageBitmap,
         imageWidthPx,
         imageHeightPx,
         contentScale,
