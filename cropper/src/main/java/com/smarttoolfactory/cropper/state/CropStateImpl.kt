@@ -84,7 +84,7 @@ abstract class CropState internal constructor(
     )
 
     val overlayRect: Rect
-        get() = animatableRectOverlay.value
+        get() = animatableRectOverlay.targetValue
 
     var cropRect: Rect = Rect.Zero
         get() = getCropRectangle(
