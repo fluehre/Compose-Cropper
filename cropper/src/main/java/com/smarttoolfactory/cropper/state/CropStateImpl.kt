@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntSize
 import com.smarttoolfactory.cropper.TouchRegion
 import com.smarttoolfactory.cropper.model.AspectRatio
 import com.smarttoolfactory.cropper.model.CropData
+import com.smarttoolfactory.cropper.model.SerializableRect
 import com.smarttoolfactory.cropper.settings.CropProperties
 
 internal const val MIN_OVERLAY_RATIO = 0.5F
@@ -24,8 +25,8 @@ val CropState.cropData: CropData
         zoom = animatableZoom.targetValue,
         pan = Offset(animatablePanX.targetValue, animatablePanY.targetValue),
         rotation = animatableRotation.targetValue,
-        overlayRect = overlayRect,
-        cropRect = cropRect
+        overlayRect = SerializableRect(overlayRect),
+        cropRect = SerializableRect(cropRect)
     )
 
 /**
@@ -336,13 +337,13 @@ abstract class CropState internal constructor(
     }
 
     internal suspend fun resetToData(data: CropData) {
-        snapOverlayRectTo(data.overlayRect)
+        snapOverlayRectTo(data.overlayRect.toRect())
         snapPanXto(data.pan.x)
         snapPanYto(data.pan.y)
         snapZoomTo(data.zoom)
         snapRotationTo(data.rotation)
         drawAreaRect = updateImageDrawRectFromTransformation()
-        animateTransformationToOverlayBounds(data.overlayRect, animate = false)
+        animateTransformationToOverlayBounds(data.overlayRect.toRect(), animate = false)
         onCropStateChanged?.invoke(data)
     }
 

@@ -17,6 +17,22 @@ data class CropData(
     val zoom: Float = 1f,
     val pan: Offset = Offset.Zero,
     val rotation: Float = 0f,
-    val overlayRect: Rect,
-    val cropRect: Rect
+    val overlayRect: SerializableRect,
+    val cropRect: SerializableRect
 ): Serializable
+
+data class SerializableRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+) : Serializable {
+    constructor(rect: Rect) : this(
+        left = rect.left,
+        top = rect.top,
+        right = rect.right,
+        bottom = rect.bottom
+    )
+
+    fun toRect() = Rect(left, top, right, bottom)
+}
