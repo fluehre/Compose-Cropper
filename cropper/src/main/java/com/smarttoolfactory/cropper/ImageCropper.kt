@@ -146,13 +146,16 @@ fun ImageCropper(
             }
         }
 
-        // Allow client to force a given crop state (e.g. for undo/redo functionality)
-        // Keep a pending snap to survive recomposition when reset keys change (e.g., image rotates)
+        // Allow client to force a given crop state (e.g. undo/redo).
+        // Apply immediately for normal cases, and also re-apply after reset when keys change.
         var pendingSnap by remember { mutableStateOf<CropData?>(null) }
 
         LaunchedEffect(snapToState?.value) {
             snapToState?.value?.let { incoming ->
                 pendingSnap = incoming
+                if (incoming != cropState.cropData) {
+                    cropState.resetToData(incoming)
+                }
             }
         }
 
