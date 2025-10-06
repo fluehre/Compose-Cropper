@@ -1,6 +1,9 @@
 package com.smarttoolfactory.cropper.draw
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -11,9 +14,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.smarttoolfactory.cropper.model.CropImageMask
 import com.smarttoolfactory.cropper.model.CropOutline
 import com.smarttoolfactory.cropper.model.CropPath
@@ -40,7 +46,11 @@ internal fun DrawingOverlay(
     drawHandles: Boolean,
     handleSize: Float,
     handleStrokeWidth: Dp,
-    onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?
+    onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
+    topLeftHandleDescription: String? = null,
+    topRightHandleDescription: String? = null,
+    bottomLeftHandleDescription: String? = null,
+    bottomRightHandleDescription: String? = null,
 ) {
     val density = LocalDensity.current
     val layoutDirection: LayoutDirection = LocalLayoutDirection.current
@@ -52,75 +62,143 @@ internal fun DrawingOverlay(
         Path()
     }
 
-    when (cropOutline) {
-        is CropShape -> {
+    Box(modifier = modifier) {
+        when (cropOutline) {
+            is CropShape -> {
 
-            val outline = remember(rect, cropOutline) {
-                cropOutline.shape.createOutline(rect.size, layoutDirection, density)
-            }
-
-            DrawingOverlayImpl(
-                modifier = modifier,
-                drawOverlay = drawOverlay,
-                rect = rect,
-                drawGrid = drawGrid,
-                transparentColor = transparentColor,
-                overlayColor = overlayColor,
-                handleColor = handleColor,
-                strokeWidth = strokeWidthPx,
-                drawHandles = drawHandles,
-                handleSize = handleSize,
-                pathHandles = pathHandles,
-                handleStrokeWidth = handleStrokeWidthPx,
-                outline = outline,
-                onDrawGrid = onDrawGrid,
-            )
-        }
-        is CropPath -> {
-            val path = remember(rect, cropOutline) {
-                Path().apply {
-                    addPath(cropOutline.path)
-                    scaleAndTranslatePath(rect.width, rect.height)
+                val outline = remember(rect, cropOutline) {
+                    cropOutline.shape.createOutline(rect.size, layoutDirection, density)
                 }
+
+                DrawingOverlayImpl(
+                    modifier = Modifier,
+                    drawOverlay = drawOverlay,
+                    rect = rect,
+                    drawGrid = drawGrid,
+                    transparentColor = transparentColor,
+                    overlayColor = overlayColor,
+                    handleColor = handleColor,
+                    strokeWidth = strokeWidthPx,
+                    drawHandles = drawHandles,
+                    handleSize = handleSize,
+                    pathHandles = pathHandles,
+                    handleStrokeWidth = handleStrokeWidthPx,
+                    outline = outline,
+                    onDrawGrid = onDrawGrid,
+                )
+            }
+            is CropPath -> {
+                val path = remember(rect, cropOutline) {
+                    Path().apply {
+                        addPath(cropOutline.path)
+                        scaleAndTranslatePath(rect.width, rect.height)
+                    }
+                }
+
+
+                DrawingOverlayImpl(
+                    modifier = Modifier,
+                    drawOverlay = drawOverlay,
+                    rect = rect,
+                    drawGrid = drawGrid,
+                    transparentColor = transparentColor,
+                    overlayColor = overlayColor,
+                    handleColor = handleColor,
+                    strokeWidth = strokeWidthPx,
+                    drawHandles = drawHandles,
+                    handleSize = handleSize,
+                    pathHandles = pathHandles,
+                    handleStrokeWidth = handleStrokeWidthPx,
+                    path = path,
+                    onDrawGrid = onDrawGrid,
+                )
+            }
+            is CropImageMask -> {
+                val imageBitmap = cropOutline.image
+
+                DrawingOverlayImpl(
+                    modifier = Modifier,
+                    drawOverlay = drawOverlay,
+                    rect = rect,
+                    drawGrid = drawGrid,
+                    transparentColor = transparentColor,
+                    overlayColor = overlayColor,
+                    handleColor = handleColor,
+                    strokeWidth = strokeWidthPx,
+                    drawHandles = drawHandles,
+                    handleSize = handleSize,
+                    pathHandles = pathHandles,
+                    handleStrokeWidth = handleStrokeWidthPx,
+                    image = imageBitmap,
+                    onDrawGrid = onDrawGrid,
+                )
+            }
+        }
+
+        // Add accessibility overlays for each handle when handles are enabled
+        if (drawHandles && rect != Rect.Zero) {
+            val accessibilityBoxSize = 44.dp
+            val density = LocalDensity.current
+
+            // Top Left Handle
+            topLeftHandleDescription?.let { description ->
+                Box(
+                    modifier = Modifier
+                        .size(accessibilityBoxSize)
+                        .offset(
+                            x = with(density) { rect.left.toDp() } - accessibilityBoxSize / 2,
+                            y = with(density) { rect.top.toDp() } - accessibilityBoxSize / 2
+                        )
+                        .semantics {
+                            contentDescription = description
+                        }
+                )
             }
 
+            // Top Right Handle
+            topRightHandleDescription?.let { description ->
+                Box(
+                    modifier = Modifier
+                        .size(accessibilityBoxSize)
+                        .offset(
+                            x = with(density) { rect.right.toDp() } - accessibilityBoxSize / 2,
+                            y = with(density) { rect.top.toDp() } - accessibilityBoxSize / 2
+                        )
+                        .semantics {
+                            contentDescription = description
+                        }
+                )
+            }
 
-            DrawingOverlayImpl(
-                modifier = modifier,
-                drawOverlay = drawOverlay,
-                rect = rect,
-                drawGrid = drawGrid,
-                transparentColor = transparentColor,
-                overlayColor = overlayColor,
-                handleColor = handleColor,
-                strokeWidth = strokeWidthPx,
-                drawHandles = drawHandles,
-                handleSize = handleSize,
-                pathHandles = pathHandles,
-                handleStrokeWidth = handleStrokeWidthPx,
-                path = path,
-                onDrawGrid = onDrawGrid,
-            )
-        }
-        is CropImageMask -> {
-            val imageBitmap = cropOutline.image
+            // Bottom Left Handle
+            bottomLeftHandleDescription?.let { description ->
+                Box(
+                    modifier = Modifier
+                        .size(accessibilityBoxSize)
+                        .offset(
+                            x = with(density) { rect.left.toDp() } - accessibilityBoxSize / 2,
+                            y = with(density) { rect.bottom.toDp() } - accessibilityBoxSize / 2
+                        )
+                        .semantics {
+                            contentDescription = description
+                        }
+                )
+            }
 
-            DrawingOverlayImpl(
-                modifier = modifier,
-                drawOverlay = drawOverlay,
-                rect = rect,
-                drawGrid = drawGrid,
-                transparentColor = transparentColor,
-                overlayColor = overlayColor,
-                handleColor = handleColor,
-                strokeWidth = strokeWidthPx,
-                drawHandles = drawHandles,
-                handleSize = handleSize,
-                pathHandles = pathHandles,
-                handleStrokeWidth = handleStrokeWidthPx,
-                image = imageBitmap,
-                onDrawGrid = onDrawGrid,
-            )
+            // Bottom Right Handle
+            bottomRightHandleDescription?.let { description ->
+                Box(
+                    modifier = Modifier
+                        .size(accessibilityBoxSize)
+                        .offset(
+                            x = with(density) { rect.right.toDp() } - accessibilityBoxSize / 2,
+                            y = with(density) { rect.bottom.toDp() } - accessibilityBoxSize / 2
+                        )
+                        .semantics {
+                            contentDescription = description
+                        }
+                )
+            }
         }
     }
 }
@@ -293,8 +371,8 @@ private fun DrawScope.drawOverlay(
                 color = handleColor,
                 style = Stroke(
                     width = handleStrokeWidth,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
+                    cap = StrokeCap.Butt,
+                    join = StrokeJoin.Miter
                 )
             )
         }
