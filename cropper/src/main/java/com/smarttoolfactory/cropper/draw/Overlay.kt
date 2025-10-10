@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -71,7 +72,7 @@ internal fun DrawingOverlay(
                 }
 
                 DrawingOverlayImpl(
-                    modifier = Modifier,
+                    modifier = Modifier.fillMaxSize(),
                     drawOverlay = drawOverlay,
                     rect = rect,
                     drawGrid = drawGrid,
@@ -97,7 +98,7 @@ internal fun DrawingOverlay(
 
 
                 DrawingOverlayImpl(
-                    modifier = Modifier,
+                    modifier = Modifier.fillMaxSize(),
                     drawOverlay = drawOverlay,
                     rect = rect,
                     drawGrid = drawGrid,
@@ -117,7 +118,7 @@ internal fun DrawingOverlay(
                 val imageBitmap = cropOutline.image
 
                 DrawingOverlayImpl(
-                    modifier = Modifier,
+                    modifier = Modifier.fillMaxSize(),
                     drawOverlay = drawOverlay,
                     rect = rect,
                     drawGrid = drawGrid,
