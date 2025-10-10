@@ -47,6 +47,8 @@ internal fun DrawingOverlay(
     drawHandles: Boolean,
     handleSize: Float,
     handleStrokeWidth: Dp,
+    handleStrokeCap: StrokeCap,
+    handleStrokeJoin: StrokeJoin,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
     topLeftHandleDescription: String? = null,
     topRightHandleDescription: String? = null,
@@ -84,6 +86,8 @@ internal fun DrawingOverlay(
                     handleSize = handleSize,
                     pathHandles = pathHandles,
                     handleStrokeWidth = handleStrokeWidthPx,
+                    handleStrokeCap = handleStrokeCap,
+                    handleStrokeJoin = handleStrokeJoin,
                     outline = outline,
                     onDrawGrid = onDrawGrid,
                 )
@@ -110,6 +114,8 @@ internal fun DrawingOverlay(
                     handleSize = handleSize,
                     pathHandles = pathHandles,
                     handleStrokeWidth = handleStrokeWidthPx,
+                    handleStrokeCap = handleStrokeCap,
+                    handleStrokeJoin = handleStrokeJoin,
                     path = path,
                     onDrawGrid = onDrawGrid,
                 )
@@ -130,6 +136,8 @@ internal fun DrawingOverlay(
                     handleSize = handleSize,
                     pathHandles = pathHandles,
                     handleStrokeWidth = handleStrokeWidthPx,
+                    handleStrokeCap = handleStrokeCap,
+                    handleStrokeJoin = handleStrokeJoin,
                     image = imageBitmap,
                     onDrawGrid = onDrawGrid,
                 )
@@ -218,6 +226,8 @@ private fun DrawingOverlayImpl(
     handleSize: Float,
     pathHandles: Path,
     handleStrokeWidth: Float,
+    handleStrokeCap: StrokeCap,
+    handleStrokeJoin: StrokeJoin,
     outline: Outline,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -234,6 +244,8 @@ private fun DrawingOverlayImpl(
             handleSize,
             handleStrokeWidth,
             pathHandles,
+            handleStrokeCap,
+            handleStrokeJoin,
             onDrawGrid,
         ) {
             drawCropOutline(outline = outline)
@@ -255,6 +267,8 @@ private fun DrawingOverlayImpl(
     handleSize: Float,
     pathHandles: Path,
     handleStrokeWidth: Float,
+    handleStrokeCap: StrokeCap,
+    handleStrokeJoin: StrokeJoin,
     path: Path,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -271,6 +285,8 @@ private fun DrawingOverlayImpl(
             handleSize,
             handleStrokeWidth,
             pathHandles,
+            handleStrokeCap,
+            handleStrokeJoin,
             onDrawGrid,
         ) {
             drawCropPath(path)
@@ -292,6 +308,8 @@ private fun DrawingOverlayImpl(
     handleSize: Float,
     pathHandles: Path,
     handleStrokeWidth: Float,
+    handleStrokeCap: StrokeCap,
+    handleStrokeJoin: StrokeJoin,
     image: ImageBitmap,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
 ) {
@@ -308,6 +326,8 @@ private fun DrawingOverlayImpl(
             handleSize,
             handleStrokeWidth,
             pathHandles,
+            handleStrokeCap,
+            handleStrokeJoin,
             onDrawGrid,
         ) {
             drawCropImage(rect, image)
@@ -327,6 +347,8 @@ private fun DrawScope.drawOverlay(
     handleSize: Float,
     handleStrokeWidth: Float,
     pathHandles: Path,
+    handleStrokeCap: StrokeCap,
+    handleStrokeJoin: StrokeJoin,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
     drawBlock: DrawScope.() -> Unit,
 ) {
@@ -372,8 +394,8 @@ private fun DrawScope.drawOverlay(
                 color = handleColor,
                 style = Stroke(
                     width = handleStrokeWidth,
-                    cap = StrokeCap.Butt,
-                    join = StrokeJoin.Miter
+                    cap = handleStrokeCap,
+                    join = handleStrokeJoin
                 )
             )
         }

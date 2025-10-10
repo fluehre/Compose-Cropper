@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,8 @@ object CropDefaults {
         overlayColor: Color = DefaultOverlayColor,
         handleColor: Color = DefaultHandleColor,
         backgroundColor: Color = DefaultBackgroundColor,
+        handleStrokeCap: StrokeCap = StrokeCap.Round,
+        handleStrokeJoin: StrokeJoin = StrokeJoin.Round,
         topLeftHandleDescription: String? = null,
         topRightHandleDescription: String? = null,
         bottomLeftHandleDescription: String? = null,
@@ -85,6 +89,8 @@ object CropDefaults {
             overlayColor = overlayColor,
             handleColor = handleColor,
             backgroundColor = backgroundColor,
+            handleStrokeCap = handleStrokeCap,
+            handleStrokeJoin = handleStrokeJoin,
             topLeftHandleDescription = topLeftHandleDescription,
             topRightHandleDescription = topRightHandleDescription,
             bottomLeftHandleDescription = bottomLeftHandleDescription,
@@ -129,6 +135,8 @@ data class CropStyle internal constructor(
     val overlayColor: Color,
     val handleColor: Color,
     val backgroundColor: Color,
+    val handleStrokeCap: StrokeCap = StrokeCap.Round,
+    val handleStrokeJoin: StrokeJoin = StrokeJoin.Round,
     val topLeftHandleDescription: String? = null,
     val topRightHandleDescription: String? = null,
     val bottomLeftHandleDescription: String? = null,

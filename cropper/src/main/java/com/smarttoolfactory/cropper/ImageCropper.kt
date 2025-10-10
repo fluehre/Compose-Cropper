@@ -328,6 +328,8 @@ private fun ImageCropperImpl(
         val drawHandles = cropType == CropType.Dynamic
         val strokeWidth = cropStyle.gridStrokeWidth
         val handleStrokeWidth = cropStyle.handleStrokeWidth
+        val handleStrokeCap = cropStyle.handleStrokeCap
+        val handleStrokeJoin = cropStyle.handleStrokeJoin
 
         DrawingOverlay(
             modifier = Modifier.size(containerWidth, containerHeight),
@@ -341,6 +343,8 @@ private fun ImageCropperImpl(
             drawHandles = drawHandles,
             handleSize = handleSize,
             handleStrokeWidth = handleStrokeWidth,
+            handleStrokeCap = handleStrokeCap,
+            handleStrokeJoin = handleStrokeJoin,
             transparentColor = transparentColor,
             onDrawGrid = onDrawGrid,
             topLeftHandleDescription = cropStyle.topLeftHandleDescription,
