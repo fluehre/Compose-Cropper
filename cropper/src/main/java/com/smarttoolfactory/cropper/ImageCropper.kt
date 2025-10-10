@@ -59,10 +59,6 @@ fun ImageCropper(
     onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)? = null,
-    topLeftHandleDescription: String? = null,
-    topRightHandleDescription: String? = null,
-    bottomLeftHandleDescription: String? = null,
-    bottomRightHandleDescription: String? = null,
 ) {
 
     ImageWithConstraints(
@@ -226,10 +222,6 @@ fun ImageCropper(
             transparentColor = transparentColor,
             backgroundColor = backgroundColor,
             onDrawGrid = onDrawGrid,
-            topLeftHandleDescription = topLeftHandleDescription,
-            topRightHandleDescription = topRightHandleDescription,
-            bottomLeftHandleDescription = bottomLeftHandleDescription,
-            bottomRightHandleDescription = bottomRightHandleDescription,
         )
     }
 }
@@ -253,10 +245,6 @@ private fun ImageCropper(
     transparentColor: Color,
     backgroundColor: Color,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
-    topLeftHandleDescription: String?,
-    topRightHandleDescription: String?,
-    bottomLeftHandleDescription: String?,
-    bottomRightHandleDescription: String?,
 ) {
     Box(
         modifier = Modifier
@@ -283,10 +271,6 @@ private fun ImageCropper(
                 rectOverlay = overlayRect,
                 transparentColor = transparentColor,
                 onDrawGrid = onDrawGrid,
-                topLeftHandleDescription = topLeftHandleDescription,
-                topRightHandleDescription = topRightHandleDescription,
-                bottomLeftHandleDescription = bottomLeftHandleDescription,
-                bottomRightHandleDescription = bottomRightHandleDescription,
             )
         }
 
@@ -324,10 +308,6 @@ private fun ImageCropperImpl(
     transparentColor: Color,
     rectOverlay: Rect,
     onDrawGrid: (DrawScope.(rect: Rect, strokeWidth: Float, color: Color) -> Unit)?,
-    topLeftHandleDescription: String?,
-    topRightHandleDescription: String?,
-    bottomLeftHandleDescription: String?,
-    bottomRightHandleDescription: String?,
 ) {
 
     Box(contentAlignment = Alignment.Center) {
@@ -363,10 +343,10 @@ private fun ImageCropperImpl(
             handleStrokeWidth = handleStrokeWidth,
             transparentColor = transparentColor,
             onDrawGrid = onDrawGrid,
-            topLeftHandleDescription = topLeftHandleDescription,
-            topRightHandleDescription = topRightHandleDescription,
-            bottomLeftHandleDescription = bottomLeftHandleDescription,
-            bottomRightHandleDescription = bottomRightHandleDescription,
+            topLeftHandleDescription = cropStyle.topLeftHandleDescription,
+            topRightHandleDescription = cropStyle.topRightHandleDescription,
+            bottomLeftHandleDescription = cropStyle.bottomLeftHandleDescription,
+            bottomRightHandleDescription = cropStyle.bottomRightHandleDescription,
         )
 
     }

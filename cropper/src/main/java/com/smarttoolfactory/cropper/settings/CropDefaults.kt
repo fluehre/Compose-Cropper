@@ -71,7 +71,11 @@ object CropDefaults {
         handleStrokeWidth: Dp = gridStrokeWidth * 2,
         overlayColor: Color = DefaultOverlayColor,
         handleColor: Color = DefaultHandleColor,
-        backgroundColor: Color = DefaultBackgroundColor
+        backgroundColor: Color = DefaultBackgroundColor,
+        topLeftHandleDescription: String? = null,
+        topRightHandleDescription: String? = null,
+        bottomLeftHandleDescription: String? = null,
+        bottomRightHandleDescription: String? = null,
     ): CropStyle {
         return CropStyle(
             drawOverlay = drawOverlay,
@@ -80,7 +84,11 @@ object CropDefaults {
             handleStrokeWidth = handleStrokeWidth,
             overlayColor = overlayColor,
             handleColor = handleColor,
-            backgroundColor = backgroundColor
+            backgroundColor = backgroundColor,
+            topLeftHandleDescription = topLeftHandleDescription,
+            topRightHandleDescription = topRightHandleDescription,
+            bottomLeftHandleDescription = bottomLeftHandleDescription,
+            bottomRightHandleDescription = bottomRightHandleDescription,
         )
     }
 }
@@ -121,6 +129,10 @@ data class CropStyle internal constructor(
     val overlayColor: Color,
     val handleColor: Color,
     val backgroundColor: Color,
+    val topLeftHandleDescription: String? = null,
+    val topRightHandleDescription: String? = null,
+    val bottomLeftHandleDescription: String? = null,
+    val bottomRightHandleDescription: String? = null,
     val cropTheme: CropTheme = CropTheme.Dark
 )
 
