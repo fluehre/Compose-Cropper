@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import com.smarttoolfactory.cropper.model.CropData
 import com.smarttoolfactory.cropper.settings.CropProperties
 import com.smarttoolfactory.cropper.settings.CropType
+import androidx.compose.ui.geometry.Rect
 
 
 /**
@@ -28,6 +29,7 @@ fun rememberCropState(
     drawAreaSize: IntSize,
     cropProperties: CropProperties,
     onCropStateChanged: ((CropData) -> Unit)?,
+    initialOverlayRect: Rect? = null,
     vararg keys: Any?
 ): CropState {
 
@@ -60,7 +62,8 @@ fun rememberCropState(
                     pannable = pannable,
                     rotatable = rotatable,
                     limitPan = false,
-                    onCropStateChanged = onCropStateChanged
+                    onCropStateChanged = onCropStateChanged,
+                    initialOverlayRect = initialOverlayRect
                 )
             }
             else -> {
@@ -81,7 +84,8 @@ fun rememberCropState(
                     limitPan = true,
                     fixedAspectRatio = fixedAspectRatio,
                     minDimension = minDimension,
-                    onCropStateChanged = onCropStateChanged
+                    onCropStateChanged = onCropStateChanged,
+                    initialOverlayRect = initialOverlayRect
                 )
             }
         }

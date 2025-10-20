@@ -59,7 +59,8 @@ abstract class CropState internal constructor(
     pannable: Boolean = true,
     rotatable: Boolean = false,
     limitPan: Boolean = false,
-    internal val onCropStateChanged: ((CropData) -> Unit)?
+    internal val onCropStateChanged: ((CropData) -> Unit)?,
+    initialOverlayRect: Rect? = null
 ) : TransformState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -73,8 +74,9 @@ abstract class CropState internal constructor(
     limitPan = limitPan
 ) {
 
+    // initialOverlayRect is used to prevent resetting the cropper everytime
     private val animatableRectOverlay = Animatable(
-        getOverlayFromAspectRatio(
+        initialOverlayRect ?: getOverlayFromAspectRatio(
             containerSize.width.toFloat(),
             containerSize.height.toFloat(),
             drawAreaSize.width.toFloat(),

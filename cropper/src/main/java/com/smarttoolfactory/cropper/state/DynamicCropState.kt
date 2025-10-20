@@ -49,7 +49,8 @@ class DynamicCropState internal constructor(
     limitPan: Boolean,
     private val fixedAspectRatio: Boolean,
     private val minDimension: IntSize?,
-    onCropStateChanged: ((CropData) -> Unit)?
+    onCropStateChanged: ((CropData) -> Unit)?,
+    initialOverlayRect: Rect? = null
 ) : CropState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -62,7 +63,8 @@ class DynamicCropState internal constructor(
     pannable = pannable,
     rotatable = rotatable,
     limitPan = limitPan,
-    onCropStateChanged = onCropStateChanged
+    onCropStateChanged = onCropStateChanged,
+    initialOverlayRect = initialOverlayRect
 ) {
 
     /**

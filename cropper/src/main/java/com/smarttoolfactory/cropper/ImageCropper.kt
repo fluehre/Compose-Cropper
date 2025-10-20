@@ -122,18 +122,21 @@ fun ImageCropper(
             mutableStateOf<CropData?>(null)
         }
 
+        val initialOverlayForReset = snapToState?.value?.overlayRect?.toRect()
+
         val cropState = rememberCropState(
             imageSize = IntSize(bitmapWidth, bitmapHeight),
             containerSize = IntSize(containerWidthPx, containerHeightPx),
             drawAreaSize = IntSize(imageWidthPx, imageHeightPx),
             cropProperties = cropProperties,
-            keys = resetKeys,
             onCropStateChanged = {
                 if (cropData.value != it) {
                     cropData.value = it
                     onCropStateChanged?.invoke(it)
                 }
-            }
+            },
+            initialOverlayRect = initialOverlayForReset,
+            keys = resetKeys
         )
 
         LaunchedEffect(Unit) {
