@@ -134,28 +134,40 @@ class DynamicCropState internal constructor(
 
             val change = changes.first()
 
-            // Default min dimension is handle size * 2
-            val doubleHandleSize = handleSize * 2
-            val defaultMinDimension =
-                IntSize(doubleHandleSize.roundToInt(), doubleHandleSize.roundToInt())
+            if (touchRegion == TouchRegion.Inside) {
+                // Pan the image instead of moving the overlay when inner region is touched
+                val drag = change.positionChangeIgnoreConsumed()
+                updateTransformState(
+                    centroid = change.position,
+                    panChange = drag,
+                    zoomChange = 1f,
+                    rotationChange = 0f
+                )
+                // Update image draw rectangle based on new pan
+                drawAreaRect = updateImageDrawRectFromTransformation()
+            } else {
+                // Default min dimension is handle size * 2
+                val doubleHandleSize = handleSize * 2
+                val defaultMinDimension =
+                    IntSize(doubleHandleSize.roundToInt(), doubleHandleSize.roundToInt())
 
-            // update overlay rectangle based on where its touched and touch position to corners
-            // This function moves and/or scales overlay rectangle
-            val newRect = updateOverlayRect(
-                distanceToEdgeFromTouch = distanceToEdgeFromTouch,
-                touchRegion = touchRegion,
-                minDimension = minDimension ?: defaultMinDimension,
-                rectTemp = rectTemp,
-                overlayRect = overlayRect,
-                change = change,
-                aspectRatio = getAspectRatio(),
-                fixedAspectRatio = fixedAspectRatio,
-            )
+                // update overlay rectangle based on where it's touched and touch position to corners
+                val newRect = updateOverlayRect(
+                    distanceToEdgeFromTouch = distanceToEdgeFromTouch,
+                    touchRegion = touchRegion,
+                    minDimension = minDimension ?: defaultMinDimension,
+                    rectTemp = rectTemp,
+                    overlayRect = overlayRect,
+                    change = change,
+                    aspectRatio = getAspectRatio(),
+                    fixedAspectRatio = fixedAspectRatio,
+                )
 
-            // Keep overlay strictly within base image bounds while moving
-            val bounded = if (isRectInContainerBounds(newRect)) newRect
-            else calculateOverlayRectInBounds(rectBounds, newRect)
-            snapOverlayRectTo(bounded)
+                // Keep overlay strictly within base image bounds while moving
+                val bounded = if (isRectInContainerBounds(newRect)) newRect
+                else calculateOverlayRectInBounds(rectBounds, newRect)
+                snapOverlayRectTo(bounded)
+            }
         }
     }
 
