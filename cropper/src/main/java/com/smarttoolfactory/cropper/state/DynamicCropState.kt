@@ -68,13 +68,11 @@ class DynamicCropState internal constructor(
 ) {
 
     /**
-     * Rectangle that covers bounds of Composable. This is a rectangle uses [containerSize] as
-     * size and [Offset.Zero] as top left corner
+     * Bounds for overlay movement: the original image fit rect (no blank space policy).
+     * Overlay must stay within this base image rectangle in container space.
      */
-    private val rectBounds = Rect(
-        offset = Offset.Zero,
-        size = Size(containerSize.width.toFloat(), containerSize.height.toFloat())
-    )
+    private val rectBounds: Rect
+        get() = getBaseDrawRect()
 
     // This rectangle is needed to set bounds set at first touch position while
     // moving to constraint current bounds to temp one from first down
@@ -154,7 +152,10 @@ class DynamicCropState internal constructor(
                 fixedAspectRatio = fixedAspectRatio,
             )
 
-            snapOverlayRectTo(newRect)
+            // Keep overlay strictly within base image bounds while moving
+            val bounded = if (isRectInContainerBounds(newRect)) newRect
+            else calculateOverlayRectInBounds(rectBounds, newRect)
+            snapOverlayRectTo(bounded)
         }
     }
 

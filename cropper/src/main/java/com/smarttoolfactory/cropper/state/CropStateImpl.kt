@@ -18,7 +18,8 @@ import com.smarttoolfactory.cropper.model.CropData
 import com.smarttoolfactory.cropper.model.SerializableRect
 import com.smarttoolfactory.cropper.settings.CropProperties
 
-internal const val MIN_OVERLAY_RATIO = 0.5F
+// Do not allow zooming out below the base fit size
+internal const val MIN_OVERLAY_RATIO = 1.0F
 
 val CropState.cropData: CropData
     get() = CropData(
@@ -240,10 +241,11 @@ abstract class CropState internal constructor(
      * Check if [rect] is inside container bounds
      */
     internal fun isRectInContainerBounds(rect: Rect): Boolean {
-        return rect.left >= 0 &&
-                rect.right <= containerSize.width &&
-                rect.top >= 0 &&
-                rect.bottom <= containerSize.height
+        val base = getBaseDrawRect()
+        return rect.left >= base.left &&
+                rect.right <= base.right &&
+                rect.top >= base.top &&
+                rect.bottom <= base.bottom
     }
 
     /**
@@ -339,7 +341,16 @@ abstract class CropState internal constructor(
     }
 
     internal suspend fun resetToData(data: CropData) {
-        snapOverlayRectTo(data.overlayRect.toRect())
+        // Clamp overlay to base image rect to avoid moving outside original image bounds
+        val base = getBaseDrawRect()
+        val inRect = data.overlayRect.toRect()
+        val clamped = Rect(
+            left = inRect.left.coerceIn(base.left, base.right),
+            top = inRect.top.coerceIn(base.top, base.bottom),
+            right = inRect.right.coerceIn(base.left, base.right),
+            bottom = inRect.bottom.coerceIn(base.top, base.bottom)
+        )
+        snapOverlayRectTo(clamped)
         snapPanXto(data.pan.x)
         snapPanYto(data.pan.y)
         snapZoomTo(data.zoom)

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -16,10 +17,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,6 +43,7 @@ import com.smarttoolfactory.cropper.settings.CropType
 import com.smarttoolfactory.cropper.state.DynamicCropState
 import com.smarttoolfactory.cropper.state.cropData
 import com.smarttoolfactory.cropper.state.rememberCropState
+import com.smarttoolfactory.cropper.util.drawWithLayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -335,6 +340,27 @@ private fun ImageCropperImpl(
             imageWidth = imageWidthPx,
             imageHeight = imageHeightPx
         )
+
+        // Mask out anything outside the base fit box so zoomed-outside areas are not visible
+        // Visible area window = base fit rect. Overlay will further intersect this window.
+        Canvas(modifier = Modifier.size(containerWidth, containerHeight)) {
+            val baseLeft = (size.width - imageWidthPx) / 2f
+            val baseTop = (size.height - imageHeightPx) / 2f
+            val baseWidth = imageWidthPx.toFloat()
+            val baseHeight = imageHeightPx.toFloat()
+
+            drawWithLayer {
+                // Cover entire container with scrim
+                drawRect(color = transparentColor)
+                // Cut a rectangular hole for the base image fit box
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(baseLeft, baseTop),
+                    size = Size(baseWidth, baseHeight),
+                    blendMode = BlendMode.SrcOut
+                )
+            }
+        }
 
         val drawOverlay = cropStyle.drawOverlay
 

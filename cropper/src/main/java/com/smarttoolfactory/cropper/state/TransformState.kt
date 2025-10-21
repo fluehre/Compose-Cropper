@@ -121,9 +121,11 @@ open class TransformState(
         snapRotationTo(newRotation)
 
         if (pannable) {
-            val newPan = this.pan + panChange
-            snapPanXto(newPan.x)
-            snapPanYto(newPan.y)
+            val proposed = this.pan + panChange
+            val clampedX = if (limitPan) clampPanX(proposed.x, newZoom) else proposed.x
+            val clampedY = if (limitPan) clampPanY(proposed.y, newZoom) else proposed.y
+            snapPanXto(clampedX)
+            snapPanYto(clampedY)
         }
     }
 
@@ -136,8 +138,10 @@ open class TransformState(
         rotation: Float = 0f,
         animationSpec: AnimationSpec<Float> = tween(400)
     ) = coroutineScope {
-        launch { animatePanXto(pan.x, animationSpec) }
-        launch { animatePanYto(pan.y, animationSpec) }
+        val targetPanX = if (limitPan) clampPanX(pan.x, zoom) else pan.x
+        val targetPanY = if (limitPan) clampPanY(pan.y, zoom) else pan.y
+        launch { animatePanXto(targetPanX, animationSpec) }
+        launch { animatePanYto(targetPanY, animationSpec) }
         launch { animateZoomTo(zoom, animationSpec) }
         launch { animateRotationTo(rotation, animationSpec) }
     }
@@ -147,7 +151,8 @@ open class TransformState(
         animationSpec: AnimationSpec<Float> = tween(400)
     ) {
         if (pannable && pan.x != panX) {
-            animatablePanX.animateTo(panX, animationSpec)
+            val target = if (limitPan) clampPanX(panX, animatableZoom.targetValue) else panX
+            animatablePanX.animateTo(target, animationSpec)
         }
     }
 
@@ -156,7 +161,8 @@ open class TransformState(
         animationSpec: AnimationSpec<Float> = tween(400)
     ) {
         if (pannable && pan.y != panY) {
-            animatablePanY.animateTo(panY, animationSpec)
+            val target = if (limitPan) clampPanY(panY, animatableZoom.targetValue) else panY
+            animatablePanY.animateTo(target, animationSpec)
         }
     }
 
@@ -181,14 +187,40 @@ open class TransformState(
 
     internal suspend fun snapPanXto(panX: Float) {
         if (pannable) {
-            animatablePanX.snapTo(panX)
+            val target = if (limitPan) clampPanX(panX, animatableZoom.targetValue) else panX
+            animatablePanX.snapTo(target)
         }
     }
 
     internal suspend fun snapPanYto(panY: Float) {
         if (pannable) {
-            animatablePanY.snapTo(panY)
+            val target = if (limitPan) clampPanY(panY, animatableZoom.targetValue) else panY
+            animatablePanY.snapTo(target)
         }
+    }
+
+    // Base rect of the image when zoom=1 and pan=0 (centered)
+    internal fun getBaseDrawRect(): Rect {
+        val left = ((containerSize.width - drawAreaSize.width) / 2f)
+        val top = ((containerSize.height - drawAreaSize.height) / 2f)
+        return Rect(
+            offset = Offset(left, top),
+            size = Size(drawAreaSize.width.toFloat(), drawAreaSize.height.toFloat())
+        )
+    }
+
+    private fun clampPanX(targetPanX: Float, zoomAtTarget: Float): Float {
+        val extra = (zoomAtTarget - 1f).coerceAtLeast(0f)
+        val deltaW = drawAreaSize.width.toFloat() * extra
+        val maxOffset = deltaW / 2f
+        return targetPanX.coerceIn(-maxOffset, +maxOffset)
+    }
+
+    private fun clampPanY(targetPanY: Float, zoomAtTarget: Float): Float {
+        val extra = (zoomAtTarget - 1f).coerceAtLeast(0f)
+        val deltaH = drawAreaSize.height.toFloat() * extra
+        val maxOffset = deltaH / 2f
+        return targetPanY.coerceIn(-maxOffset, +maxOffset)
     }
 
     internal suspend fun snapZoomTo(zoom: Float) {
