@@ -129,14 +129,14 @@ fun ImageCropper(
             containerSize = IntSize(containerWidthPx, containerHeightPx),
             drawAreaSize = IntSize(imageWidthPx, imageHeightPx),
             cropProperties = cropProperties,
+            keys = resetKeys,
             onCropStateChanged = {
                 if (cropData.value != it) {
                     cropData.value = it
                     onCropStateChanged?.invoke(it)
                 }
             },
-            initialOverlayRect = initialOverlayForReset,
-            keys = resetKeys
+            initialOverlayRect = initialOverlayForReset
         )
 
         LaunchedEffect(Unit) {
