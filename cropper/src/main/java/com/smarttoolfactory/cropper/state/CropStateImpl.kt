@@ -350,12 +350,14 @@ abstract class CropState internal constructor(
             right = inRect.right.coerceIn(base.left, base.right),
             bottom = inRect.bottom.coerceIn(base.top, base.bottom)
         )
+        // Apply zoom first to avoid pan being clamped using an outdated zoom target
         snapOverlayRectTo(clamped)
-        snapPanXto(data.pan.x)
-        snapPanYto(data.pan.y)
         snapZoomTo(data.zoom)
         snapRotationTo(data.rotation)
+        snapPanXto(data.pan.x)
+        snapPanYto(data.pan.y)
         drawAreaRect = updateImageDrawRectFromTransformation()
+        // If overlay is already within draw area and zoom is sufficient, this should be a no-op
         animateTransformationToOverlayBounds(data.overlayRect.toRect(), animate = false)
         onCropStateChanged?.invoke(data)
     }
