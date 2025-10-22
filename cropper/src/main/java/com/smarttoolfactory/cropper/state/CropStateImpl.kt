@@ -109,8 +109,9 @@ abstract class CropState internal constructor(
 
     internal suspend fun init() {
         // When initial aspect ratio doesn't match drawable area
-        // overlay gets updated so updates draw area as well
-        animateTransformationToOverlayBounds(overlayRect, animate = true)
+        // overlay gets updated so updates draw area as well. Avoid animation to prevent
+        // transient movement on first frame.
+        animateTransformationToOverlayBounds(overlayRect, animate = false)
         initialized = true
     }
 
@@ -282,13 +283,14 @@ abstract class CropState internal constructor(
         val newWidth = originalDrawWidth * zoom
         val newHeight = originalDrawHeight * zoom
 
-        return Rect(
+        val result = Rect(
             offset = Offset(
                 left - (newWidth - originalDrawWidth) / 2 + panX,
                 top - (newHeight - originalDrawHeight) / 2 + panY,
             ),
             size = Size(newWidth, newHeight)
         )
+        return result
     }
 
     // TODO Add resetting back to bounds for rotated state as well

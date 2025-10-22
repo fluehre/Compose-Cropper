@@ -123,8 +123,13 @@ fun ImageCropper(
                 fixedAspectRatio
             )
 
-        val cropData = rememberSaveable(resetKeys) {
-            mutableStateOf<CropData?>(null)
+        val cropData = rememberSaveable(resetKeys) { mutableStateOf<CropData?>(null) }
+        var isCropStateReady by remember { mutableStateOf(false) }
+        val isApplyingSnap by remember(cropData.value, snapToState?.value) {
+            derivedStateOf {
+                val incoming = snapToState?.value
+                incoming != null && incoming != cropData.value
+            }
         }
 
         val initialOverlayForReset = snapToState?.value?.overlayRect?.toRect()
@@ -147,10 +152,13 @@ fun ImageCropper(
         LaunchedEffect(Unit) {
             cropData.value?.let { cropData ->
                 // Saved state restoration
+                isCropStateReady = false
                 cropState.resetToData(cropData)
+                isCropStateReady = true
             } ?: run {
                 // First init; no saved state
                 onCropStateChanged?.invoke(cropState.cropData)
+                isCropStateReady = true
             }
         }
 
@@ -161,8 +169,14 @@ fun ImageCropper(
         LaunchedEffect(snapToState?.value) {
             snapToState?.value?.let { incoming ->
                 pendingSnap = incoming
-                if (incoming != cropState.cropData) {
+                isCropStateReady = false
+                // Defer applying to allow potential resetKeys change (e.g., rotation).
+                // Fallback: if keys don't change within a reasonable time window, apply now.
+                // A longer window avoids rendering a frame with old keys and new pan/zoom.
+                delay(220)
+                if (pendingSnap === incoming && incoming != cropState.cropData) {
                     cropState.resetToData(incoming)
+                    isCropStateReady = true
                 }
             }
         }
@@ -170,7 +184,9 @@ fun ImageCropper(
         LaunchedEffect(resetKeys) {
             pendingSnap?.let { data ->
                 if (data != cropState.cropData) {
+                    isCropStateReady = false
                     cropState.resetToData(data)
+                    isCropStateReady = true
                 }
                 snapToState?.value = null
                 pendingSnap = null
@@ -226,24 +242,26 @@ fun ImageCropper(
             }
         }
 
-        ImageCropper(
-            modifier = imageModifier,
-            visible = visible,
-            animateVisibility = animateVisibility,
-            imageBitmap = imageBitmap,
-            containerWidth = containerWidth,
-            containerHeight = containerHeight,
-            imageWidthPx = imageWidthPx,
-            imageHeightPx = imageHeightPx,
-            handleSize = cropProperties.handleSize,
-            overlayRect = cropState.overlayRect,
-            cropType = cropType,
-            cropOutline = cropOutline,
-            cropStyle = cropStyle,
-            transparentColor = transparentColor,
-            backgroundColor = backgroundColor,
-            onDrawGrid = onDrawGrid,
-        )
+        if (visible && isCropStateReady && !isApplyingSnap) {
+            ImageCropper(
+                modifier = imageModifier,
+                visible = true,
+                animateVisibility = animateVisibility,
+                imageBitmap = imageBitmap,
+                containerWidth = containerWidth,
+                containerHeight = containerHeight,
+                imageWidthPx = imageWidthPx,
+                imageHeightPx = imageHeightPx,
+                handleSize = cropProperties.handleSize,
+                overlayRect = cropState.overlayRect,
+                cropType = cropType,
+                cropOutline = cropOutline,
+                cropStyle = cropStyle,
+                transparentColor = transparentColor,
+                backgroundColor = backgroundColor,
+                onDrawGrid = onDrawGrid,
+            )
+        }
     }
 }
 
