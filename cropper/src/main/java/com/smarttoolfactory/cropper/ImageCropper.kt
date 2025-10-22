@@ -169,14 +169,11 @@ fun ImageCropper(
         LaunchedEffect(snapToState?.value) {
             snapToState?.value?.let { incoming ->
                 pendingSnap = incoming
-                isCropStateReady = false
-                // Defer applying to allow potential resetKeys change (e.g., rotation).
-                // Fallback: if keys don't change within a reasonable time window, apply now.
-                // A longer window avoids rendering a frame with old keys and new pan/zoom.
+                // Do not flip readiness here; keep rendering previous stable frame
+                // and wait for resetKeys to apply. If keys don't change shortly, apply now.
                 delay(220)
                 if (pendingSnap === incoming && incoming != cropState.cropData) {
                     cropState.resetToData(incoming)
-                    isCropStateReady = true
                 }
             }
         }
@@ -242,26 +239,24 @@ fun ImageCropper(
             }
         }
 
-        if (visible && isCropStateReady && !isApplyingSnap) {
-            ImageCropper(
-                modifier = imageModifier,
-                visible = true,
-                animateVisibility = animateVisibility,
-                imageBitmap = imageBitmap,
-                containerWidth = containerWidth,
-                containerHeight = containerHeight,
-                imageWidthPx = imageWidthPx,
-                imageHeightPx = imageHeightPx,
-                handleSize = cropProperties.handleSize,
-                overlayRect = cropState.overlayRect,
-                cropType = cropType,
-                cropOutline = cropOutline,
-                cropStyle = cropStyle,
-                transparentColor = transparentColor,
-                backgroundColor = backgroundColor,
-                onDrawGrid = onDrawGrid,
-            )
-        }
+        ImageCropper(
+            modifier = imageModifier,
+            visible = visible && isCropStateReady,
+            animateVisibility = animateVisibility,
+            imageBitmap = imageBitmap,
+            containerWidth = containerWidth,
+            containerHeight = containerHeight,
+            imageWidthPx = imageWidthPx,
+            imageHeightPx = imageHeightPx,
+            handleSize = cropProperties.handleSize,
+            overlayRect = cropState.overlayRect,
+            cropType = cropType,
+            cropOutline = cropOutline,
+            cropStyle = cropStyle,
+            transparentColor = transparentColor,
+            backgroundColor = backgroundColor,
+            onDrawGrid = onDrawGrid,
+        )
     }
 }
 
