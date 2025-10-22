@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -60,6 +59,8 @@ fun ImageCropper(
     backgroundColor: Color = Color.Black,
     animateVisibility: Boolean = true,
     snapToState: MutableState<CropData?>? = null,
+    snapRequiresKeysChange: MutableState<Boolean>? = null,
+    imageVersion: Int = 0,
     onCropStateChanged: ((CropData) -> Unit)? = null,
     onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
@@ -112,18 +113,33 @@ fun ImageCropper(
         val fixedAspectRatio = cropProperties.fixedAspectRatio
         val cropOutline = cropProperties.cropOutlineProperty.cropOutline
 
+        // Allow client to force a given crop state (e.g. undo/redo).
+        // We need this earlier to track pending rotation snaps.
+        var pendingSnap by remember { mutableStateOf<CropData?>(null) }
+
+        // Hold last stable dimensions to avoid creating a new crop state while a pending
+        // rotation snap is waiting to be applied. This prevents a transient state from drawing.
+        var lastImageWidthPx by remember { mutableIntStateOf(imageWidthPx) }
+        var lastImageHeightPx by remember { mutableIntStateOf(imageHeightPx) }
+        val hasPendingRotation = (snapRequiresKeysChange?.value == true) && (pendingSnap != null)
+        val effImageWidthPx = if (hasPendingRotation) lastImageWidthPx else imageWidthPx
+        val effImageHeightPx = if (hasPendingRotation) lastImageHeightPx else imageHeightPx
+
         // these keys are for resetting cropper when image width/height, contentScale or
-        // overlay aspect ratio changes
+        // overlay aspect ratio changes (use effective width/height during pending rotation)
         val resetKeys =
             getResetKeys(
-                imageWidthPx,
-                imageHeightPx,
+                effImageWidthPx,
+                effImageHeightPx,
                 contentScale,
                 cropType,
                 fixedAspectRatio
             )
 
-        val cropData = rememberSaveable(resetKeys) { mutableStateOf<CropData?>(null) }
+        // On keys change (e.g., rotation), start with null to force reapply of lastAppliedData
+        val cropData = remember(resetKeys) { mutableStateOf<CropData?>(null) }
+        var lastAppliedData by remember { mutableStateOf<CropData?>(null) }
+        var suppressNextUpdateProps by remember { mutableStateOf(false) }
         var isCropStateReady by remember { mutableStateOf(false) }
         val isApplyingSnap by remember(cropData.value, snapToState?.value) {
             derivedStateOf {
@@ -132,12 +148,12 @@ fun ImageCropper(
             }
         }
 
-        val initialOverlayForReset = snapToState?.value?.overlayRect?.toRect()
+        val initialOverlayForReset = if (hasPendingRotation) null else snapToState?.value?.overlayRect?.toRect()
 
         val cropState = rememberCropState(
             imageSize = IntSize(bitmapWidth, bitmapHeight),
             containerSize = IntSize(containerWidthPx, containerHeightPx),
-            drawAreaSize = IntSize(imageWidthPx, imageHeightPx),
+            drawAreaSize = IntSize(effImageWidthPx, effImageHeightPx),
             cropProperties = cropProperties,
             keys = resetKeys,
             onCropStateChanged = {
@@ -150,42 +166,83 @@ fun ImageCropper(
         )
 
         LaunchedEffect(Unit) {
-            cropData.value?.let { cropData ->
-                // Saved state restoration
-                isCropStateReady = false
-                cropState.resetToData(cropData)
+            // Never render until we've applied a stable state
+            isCropStateReady = false
+            cropData.value?.let { saved ->
+                cropState.resetToData(saved)
                 isCropStateReady = true
             } ?: run {
-                // First init; no saved state
-                onCropStateChanged?.invoke(cropState.cropData)
-                isCropStateReady = true
+                // If we have a previously applied data (e.g., from pending snap), re-apply it
+                lastAppliedData?.let { applied ->
+                    (cropState as? com.smarttoolfactory.cropper.state.CropState)?.requestSkipClampOnce()
+                    cropState.resetToData(applied)
+                    isCropStateReady = true
+                } ?: run {
+                    onCropStateChanged?.invoke(cropState.cropData)
+                    isCropStateReady = true
+                }
             }
         }
 
-        // Allow client to force a given crop state (e.g. undo/redo).
-        // Apply immediately for normal cases, and also re-apply after reset when keys change.
-        var pendingSnap by remember { mutableStateOf<CropData?>(null) }
-
         LaunchedEffect(snapToState?.value) {
             snapToState?.value?.let { incoming ->
-                pendingSnap = incoming
-                // Do not flip readiness here; keep rendering previous stable frame
-                // and wait for resetKeys to apply. If keys don't change shortly, apply now.
-                delay(220)
-                if (pendingSnap === incoming && incoming != cropState.cropData) {
+                val mustWait = (snapRequiresKeysChange?.value == true)
+                if (mustWait) {
+                    pendingSnap = incoming
+                } else if (incoming != cropState.cropData) {
+                    // Ensure resetToData does not clamp/realign for this incoming state
+                    cropState?.let {
+                        it.requestSkipClampOnce()
+                    }
                     cropState.resetToData(incoming)
+                    lastAppliedData = incoming
+                    suppressNextUpdateProps = true
                 }
             }
         }
 
         LaunchedEffect(resetKeys) {
+            // Keys changed (likely rotation). Hold rendering until we apply the right state.
+            isCropStateReady = false
             pendingSnap?.let { data ->
                 if (data != cropState.cropData) {
-                    isCropStateReady = false
+                    (cropState as? com.smarttoolfactory.cropper.state.CropState)?.let {
+                        it.requestSkipClampOnce()
+                    }
                     cropState.resetToData(data)
-                    isCropStateReady = true
+                    lastAppliedData = data
+                    suppressNextUpdateProps = true
                 }
                 snapToState?.value = null
+                snapRequiresKeysChange?.value = false
+                pendingSnap = null
+                isCropStateReady = true
+            } ?: run {
+                // No pending snap; re-apply last stable state if exists
+                lastAppliedData?.let { applied ->
+                    cropState?.requestSkipClampOnce()
+                    cropState.resetToData(applied)
+                    suppressNextUpdateProps = true
+                    isCropStateReady = true
+                } ?: run {
+                    // Nothing to apply; allow rendering
+                    isCropStateReady = true
+                }
+            }
+        }
+
+        LaunchedEffect(imageVersion) {
+            pendingSnap?.let { data ->
+                if (data != cropState.cropData) {
+                    cropState?.let {
+                        it.requestSkipClampOnce()
+                    }
+                    cropState.resetToData(data)
+                    lastAppliedData = data
+                    suppressNextUpdateProps = true
+                }
+                snapToState?.value = null
+                snapRequiresKeysChange?.value = false
                 pendingSnap = null
             }
         }
@@ -226,7 +283,12 @@ fun ImageCropper(
             )
 
         LaunchedEffect(key1 = cropProperties) {
-            cropState.updateProperties(cropProperties)
+            val waiting = (snapRequiresKeysChange?.value == true) || (pendingSnap != null)
+            if (waiting || suppressNextUpdateProps) {
+                suppressNextUpdateProps = false
+            } else {
+                cropState.updateProperties(cropProperties)
+            }
         }
 
         /// Create a MutableTransitionState<Boolean> for the AnimatedVisibility.

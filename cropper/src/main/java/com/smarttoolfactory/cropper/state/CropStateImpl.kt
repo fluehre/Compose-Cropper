@@ -75,6 +75,15 @@ abstract class CropState internal constructor(
     limitPan = limitPan
 ) {
 
+    // When true, next resetToData() will not clamp overlay to base nor animate to bounds.
+    // This is used for rotation-preserve snaps to avoid internal realignment overriding
+    // caller-provided pan/zoom/overlay.
+    internal var skipClampOnce: Boolean = false
+
+    internal fun requestSkipClampOnce() {
+        skipClampOnce = true
+    }
+
     // initialOverlayRect is used to prevent resetting the cropper everytime
     private val animatableRectOverlay = Animatable(
         initialOverlayRect ?: getOverlayFromAspectRatio(
@@ -108,10 +117,7 @@ abstract class CropState internal constructor(
     var touchRegion by mutableStateOf(TouchRegion.None)
 
     internal suspend fun init() {
-        // When initial aspect ratio doesn't match drawable area
-        // overlay gets updated so updates draw area as well. Avoid animation to prevent
-        // transient movement on first frame.
-        animateTransformationToOverlayBounds(overlayRect, animate = false)
+        // Do not realign on init; caller will drive the first stable state via resetToData().
         initialized = true
     }
 
@@ -343,25 +349,36 @@ abstract class CropState internal constructor(
     }
 
     internal suspend fun resetToData(data: CropData) {
-        // Clamp overlay to base image rect to avoid moving outside original image bounds
-        val base = getBaseDrawRect()
         val inRect = data.overlayRect.toRect()
-        val clamped = Rect(
-            left = inRect.left.coerceIn(base.left, base.right),
-            top = inRect.top.coerceIn(base.top, base.bottom),
-            right = inRect.right.coerceIn(base.left, base.right),
-            bottom = inRect.bottom.coerceIn(base.top, base.bottom)
-        )
-        // Apply zoom first to avoid pan being clamped using an outdated zoom target
-        snapOverlayRectTo(clamped)
-        snapZoomTo(data.zoom)
-        snapRotationTo(data.rotation)
-        snapPanXto(data.pan.x)
-        snapPanYto(data.pan.y)
-        drawAreaRect = updateImageDrawRectFromTransformation()
-        // If overlay is already within draw area and zoom is sufficient, this should be a no-op
-        animateTransformationToOverlayBounds(data.overlayRect.toRect(), animate = false)
-        onCropStateChanged?.invoke(data)
+        if (skipClampOnce) {
+            snapOverlayRectTo(inRect)
+            snapZoomTo(data.zoom)
+            snapRotationTo(data.rotation)
+            snapPanXto(data.pan.x)
+            snapPanYto(data.pan.y)
+            skipClampOnce = false
+            drawAreaRect = updateImageDrawRectFromTransformation()
+            onCropStateChanged?.invoke(data)
+        } else {
+            // Clamp overlay to base image rect to avoid moving outside original image (fit box) bounds
+            val base = getBaseDrawRect()
+            val clamped = Rect(
+                left = inRect.left.coerceIn(base.left, base.right),
+                top = inRect.top.coerceIn(base.top, base.bottom),
+                right = inRect.right.coerceIn(base.left, base.right),
+                bottom = inRect.bottom.coerceIn(base.top, base.bottom)
+            )
+            // Apply zoom first to avoid pan being clamped using an outdated zoom target
+            snapOverlayRectTo(clamped)
+            snapZoomTo(data.zoom)
+            snapRotationTo(data.rotation)
+            snapPanXto(data.pan.x)
+            snapPanYto(data.pan.y)
+            drawAreaRect = updateImageDrawRectFromTransformation()
+            // If overlay is already within draw area and zoom is sufficient, this should be a no-op
+            animateTransformationToOverlayBounds(data.overlayRect.toRect(), animate = false)
+            onCropStateChanged?.invoke(data)
+        }
     }
 
     /**
