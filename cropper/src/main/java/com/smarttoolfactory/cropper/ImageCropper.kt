@@ -7,19 +7,22 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,6 +42,7 @@ import com.smarttoolfactory.cropper.settings.CropType
 import com.smarttoolfactory.cropper.state.DynamicCropState
 import com.smarttoolfactory.cropper.state.cropData
 import com.smarttoolfactory.cropper.state.rememberCropState
+import com.smarttoolfactory.cropper.util.drawWithLayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -55,6 +59,8 @@ fun ImageCropper(
     backgroundColor: Color = Color.Black,
     animateVisibility: Boolean = true,
     snapToState: MutableState<CropData?>? = null,
+    snapRequiresKeysChange: MutableState<Boolean>? = null,
+    imageSizeVersion: Int = 0,
     onCropStateChanged: ((CropData) -> Unit)? = null,
     onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
@@ -107,25 +113,42 @@ fun ImageCropper(
         val fixedAspectRatio = cropProperties.fixedAspectRatio
         val cropOutline = cropProperties.cropOutlineProperty.cropOutline
 
+        // Allow client to force a given crop state (e.g. undo/redo).
+        // We need this earlier to track pending rotation snaps.
+        var pendingSnap by remember { mutableStateOf<CropData?>(null) }
+
+        // Hold last stable dimensions to avoid creating a new crop state while a pending
+        // rotation snap is waiting to be applied. This prevents a transient state from drawing.
+        var lastImageWidthPx by remember { mutableIntStateOf(imageWidthPx) }
+        var lastImageHeightPx by remember { mutableIntStateOf(imageHeightPx) }
+        val hasPendingRotation = (snapRequiresKeysChange?.value == true) && (pendingSnap != null)
+        val effImageWidthPx = if (hasPendingRotation) lastImageWidthPx else imageWidthPx
+        val effImageHeightPx = if (hasPendingRotation) lastImageHeightPx else imageHeightPx
+
         // these keys are for resetting cropper when image width/height, contentScale or
-        // overlay aspect ratio changes
+        // overlay aspect ratio changes (use effective width/height during pending rotation)
         val resetKeys =
             getResetKeys(
-                imageWidthPx,
-                imageHeightPx,
+                effImageWidthPx,
+                effImageHeightPx,
                 contentScale,
                 cropType,
                 fixedAspectRatio
             )
 
-        val cropData = rememberSaveable(resetKeys) {
-            mutableStateOf<CropData?>(null)
-        }
+        // On keys change (e.g., rotation), start with null to force reapply of lastAppliedData
+        val cropData = remember(resetKeys) { mutableStateOf<CropData?>(null) }
+        var lastAppliedData by remember { mutableStateOf<CropData?>(null) }
+        var suppressNextUpdateProps by remember { mutableStateOf(false) }
+        // Reset readiness immediately when reset keys change to avoid one-frame draws
+        var isCropStateReady by remember(resetKeys) { mutableStateOf(false) }
+
+        val initialOverlayForReset = if (hasPendingRotation) null else snapToState?.value?.overlayRect?.toRect()
 
         val cropState = rememberCropState(
             imageSize = IntSize(bitmapWidth, bitmapHeight),
             containerSize = IntSize(containerWidthPx, containerHeightPx),
-            drawAreaSize = IntSize(imageWidthPx, imageHeightPx),
+            drawAreaSize = IntSize(effImageWidthPx, effImageHeightPx),
             cropProperties = cropProperties,
             keys = resetKeys,
             onCropStateChanged = {
@@ -133,32 +156,96 @@ fun ImageCropper(
                     cropData.value = it
                     onCropStateChanged?.invoke(it)
                 }
-            }
+            },
+            initialOverlayRect = initialOverlayForReset
         )
 
         LaunchedEffect(Unit) {
-            cropData.value?.let { cropData ->
-                // Saved state restoration
-                cropState.resetToData(cropData)
+            // Never render until we've applied a stable state
+            isCropStateReady = false
+            cropData.value?.let { saved ->
+                cropState.resetToData(saved)
+                isCropStateReady = true
             } ?: run {
-                // First init; no saved state
-                onCropStateChanged?.invoke(cropState.cropData)
+                // If we have a previously applied data (e.g., from pending snap), re-apply it
+                lastAppliedData?.let { applied ->
+                    cropState.requestSkipClampOnce()
+                    cropState.resetToData(applied)
+                    isCropStateReady = true
+                } ?: run {
+                    onCropStateChanged?.invoke(cropState.cropData)
+                    isCropStateReady = true
+                }
             }
         }
 
-        // Allow client to force a given crop state (e.g. for undo/redo functionality)
         LaunchedEffect(snapToState?.value) {
-            snapToState?.value?.let {
-                if (it != cropState.cropData) {
-                    cropState.resetToData(it)
+            snapToState?.value?.let { incoming ->
+                val mustWait = (snapRequiresKeysChange?.value == true)
+                if (mustWait) {
+                    pendingSnap = incoming
+                } else if (incoming != cropState.cropData) {
+                    // Ensure resetToData does not clamp/realign for this incoming state
+                    cropState.requestSkipClampOnce()
+                    cropState.resetToData(incoming)
+                    lastAppliedData = incoming
+                    suppressNextUpdateProps = true
                 }
-                snapToState.value = null
+            }
+        }
+
+        LaunchedEffect(resetKeys) {
+            // Keys changed (likely rotation). Hold rendering until we apply the right state.
+            pendingSnap?.let { data ->
+                if (data != cropState.cropData) {
+                    cropState.requestSkipClampOnce()
+                    cropState.resetToData(data)
+                    lastAppliedData = data
+                    suppressNextUpdateProps = true
+                }
+                snapToState?.value = null
+                snapRequiresKeysChange?.value = false
+                pendingSnap = null
+                isCropStateReady = true
+            } ?: run {
+                // No pending snap; re-apply last stable state if exists
+                lastAppliedData?.let { applied ->
+                    cropState.requestSkipClampOnce()
+                    cropState.resetToData(applied)
+                    suppressNextUpdateProps = true
+                    isCropStateReady = true
+                } ?: run {
+                    // Nothing to apply; allow rendering
+                    isCropStateReady = true
+                }
+            }
+        }
+
+        LaunchedEffect(imageSizeVersion) {
+            pendingSnap?.let { data ->
+                if (data != cropState.cropData) {
+                    cropState.requestSkipClampOnce()
+                    cropState.resetToData(data)
+                    lastAppliedData = data
+                    suppressNextUpdateProps = true
+                }
+                snapToState?.value = null
+                snapRequiresKeysChange?.value = false
+                pendingSnap = null
             }
         }
 
         val isHandleTouched by remember(cropState) {
             derivedStateOf {
                 cropState is DynamicCropState && handlesTouched(cropState.touchRegion)
+            }
+        }
+
+        // Track last stable draw area size to keep reset keys steady during pending rotation.
+        LaunchedEffect(imageWidthPx, imageHeightPx, hasPendingRotation) {
+            if (!hasPendingRotation) {
+                lastImageWidthPx = imageWidthPx
+                lastImageHeightPx = imageHeightPx
             }
         }
 
@@ -192,7 +279,12 @@ fun ImageCropper(
             )
 
         LaunchedEffect(key1 = cropProperties) {
-            cropState.updateProperties(cropProperties)
+            val waiting = (snapRequiresKeysChange?.value == true) || (pendingSnap != null)
+            if (waiting || suppressNextUpdateProps) {
+                suppressNextUpdateProps = false
+            } else {
+                cropState.updateProperties(cropProperties)
+            }
         }
 
         /// Create a MutableTransitionState<Boolean> for the AnimatedVisibility.
@@ -205,9 +297,17 @@ fun ImageCropper(
             }
         }
 
+        // During reset/apply, keep drawing last applied overlay rect to avoid a transient
+        // full-image overlay flicker.
+        val drawingOverlayRect = if (isCropStateReady) {
+            cropState.overlayRect
+        } else {
+            lastAppliedData?.overlayRect?.toRect() ?: cropState.overlayRect
+        }
+
         ImageCropper(
             modifier = imageModifier,
-            visible = visible,
+            visible = visible && isCropStateReady,
             animateVisibility = animateVisibility,
             imageBitmap = imageBitmap,
             containerWidth = containerWidth,
@@ -215,7 +315,7 @@ fun ImageCropper(
             imageWidthPx = imageWidthPx,
             imageHeightPx = imageHeightPx,
             handleSize = cropProperties.handleSize,
-            overlayRect = cropState.overlayRect,
+            overlayRect = drawingOverlayRect,
             cropType = cropType,
             cropOutline = cropOutline,
             cropStyle = cropStyle,
@@ -319,6 +419,27 @@ private fun ImageCropperImpl(
             imageWidth = imageWidthPx,
             imageHeight = imageHeightPx
         )
+
+        // Mask out anything outside the base fit box so zoomed-outside areas are not visible
+        // Visible area window = base fit rect. Overlay will further intersect this window.
+        Canvas(modifier = Modifier.size(containerWidth, containerHeight)) {
+            val baseLeft = (size.width - imageWidthPx) / 2f
+            val baseTop = (size.height - imageHeightPx) / 2f
+            val baseWidth = imageWidthPx.toFloat()
+            val baseHeight = imageHeightPx.toFloat()
+
+            drawWithLayer {
+                // Cover entire container with scrim
+                drawRect(color = transparentColor)
+                // Cut a rectangular hole for the base image fit box
+                drawRect(
+                    color = Color.Transparent,
+                    topLeft = Offset(baseLeft, baseTop),
+                    size = Size(baseWidth, baseHeight),
+                    blendMode = BlendMode.SrcOut
+                )
+            }
+        }
 
         val drawOverlay = cropStyle.drawOverlay
 

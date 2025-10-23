@@ -49,7 +49,8 @@ class DynamicCropState internal constructor(
     limitPan: Boolean,
     private val fixedAspectRatio: Boolean,
     private val minDimension: IntSize?,
-    onCropStateChanged: ((CropData) -> Unit)?
+    onCropStateChanged: ((CropData) -> Unit)?,
+    initialOverlayRect: Rect? = null
 ) : CropState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -62,17 +63,16 @@ class DynamicCropState internal constructor(
     pannable = pannable,
     rotatable = rotatable,
     limitPan = limitPan,
-    onCropStateChanged = onCropStateChanged
+    onCropStateChanged = onCropStateChanged,
+    initialOverlayRect = initialOverlayRect
 ) {
 
     /**
-     * Rectangle that covers bounds of Composable. This is a rectangle uses [containerSize] as
-     * size and [Offset.Zero] as top left corner
+     * Bounds for overlay movement: the original image fit rect (no blank space policy).
+     * Overlay must stay within this base image rectangle in container space.
      */
-    private val rectBounds = Rect(
-        offset = Offset.Zero,
-        size = Size(containerSize.width.toFloat(), containerSize.height.toFloat())
-    )
+    private val rectBounds: Rect
+        get() = getBaseDrawRect()
 
     // This rectangle is needed to set bounds set at first touch position while
     // moving to constraint current bounds to temp one from first down
@@ -134,25 +134,40 @@ class DynamicCropState internal constructor(
 
             val change = changes.first()
 
-            // Default min dimension is handle size * 2
-            val doubleHandleSize = handleSize * 2
-            val defaultMinDimension =
-                IntSize(doubleHandleSize.roundToInt(), doubleHandleSize.roundToInt())
+            if (touchRegion == TouchRegion.Inside) {
+                // Pan the image instead of moving the overlay when inner region is touched
+                val drag = change.positionChangeIgnoreConsumed()
+                updateTransformState(
+                    centroid = change.position,
+                    panChange = drag,
+                    zoomChange = 1f,
+                    rotationChange = 0f
+                )
+                // Update image draw rectangle based on new pan
+                drawAreaRect = updateImageDrawRectFromTransformation()
+            } else {
+                // Default min dimension is handle size * 2
+                val doubleHandleSize = handleSize * 2
+                val defaultMinDimension =
+                    IntSize(doubleHandleSize.roundToInt(), doubleHandleSize.roundToInt())
 
-            // update overlay rectangle based on where its touched and touch position to corners
-            // This function moves and/or scales overlay rectangle
-            val newRect = updateOverlayRect(
-                distanceToEdgeFromTouch = distanceToEdgeFromTouch,
-                touchRegion = touchRegion,
-                minDimension = minDimension ?: defaultMinDimension,
-                rectTemp = rectTemp,
-                overlayRect = overlayRect,
-                change = change,
-                aspectRatio = getAspectRatio(),
-                fixedAspectRatio = fixedAspectRatio,
-            )
+                // update overlay rectangle based on where it's touched and touch position to corners
+                val newRect = updateOverlayRect(
+                    distanceToEdgeFromTouch = distanceToEdgeFromTouch,
+                    touchRegion = touchRegion,
+                    minDimension = minDimension ?: defaultMinDimension,
+                    rectTemp = rectTemp,
+                    overlayRect = overlayRect,
+                    change = change,
+                    aspectRatio = getAspectRatio(),
+                    fixedAspectRatio = fixedAspectRatio,
+                )
 
-            snapOverlayRectTo(newRect)
+                // Keep overlay strictly within base image bounds while moving
+                val bounded = if (isRectInContainerBounds(newRect)) newRect
+                else calculateOverlayRectInBounds(rectBounds, newRect)
+                snapOverlayRectTo(bounded)
+            }
         }
     }
 

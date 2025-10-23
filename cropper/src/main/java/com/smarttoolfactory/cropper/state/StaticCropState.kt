@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.IntSize
 import com.smarttoolfactory.cropper.model.AspectRatio
 import com.smarttoolfactory.cropper.model.CropData
 import kotlinx.coroutines.coroutineScope
+import androidx.compose.ui.geometry.Rect
 
 /**
  *  * State for cropper with dynamic overlay. When this state is selected instead of overlay
@@ -35,7 +36,8 @@ class StaticCropState internal constructor(
     pannable: Boolean = true,
     rotatable: Boolean = false,
     limitPan: Boolean = false,
-    onCropStateChanged: ((CropData) -> Unit)?
+    onCropStateChanged: ((CropData) -> Unit)?,
+    initialOverlayRect: Rect? = null
 ) : CropState(
     imageSize = imageSize,
     containerSize = containerSize,
@@ -48,7 +50,8 @@ class StaticCropState internal constructor(
     pannable = pannable,
     rotatable = rotatable,
     limitPan = limitPan,
-    onCropStateChanged = onCropStateChanged
+    onCropStateChanged = onCropStateChanged,
+    initialOverlayRect = initialOverlayRect
 ) {
 
     override suspend fun onDown(change: PointerInputChange) = Unit
