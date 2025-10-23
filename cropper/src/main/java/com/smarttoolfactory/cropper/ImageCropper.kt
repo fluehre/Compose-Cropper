@@ -60,7 +60,7 @@ fun ImageCropper(
     animateVisibility: Boolean = true,
     snapToState: MutableState<CropData?>? = null,
     snapRequiresKeysChange: MutableState<Boolean>? = null,
-    imageVersion: Int = 0,
+    imageSizeVersion: Int = 0,
     onCropStateChanged: ((CropData) -> Unit)? = null,
     onCropStart: (Rect) -> Unit,
     onCropSuccess: (ImageBitmap) -> Unit,
@@ -141,12 +141,6 @@ fun ImageCropper(
         var lastAppliedData by remember { mutableStateOf<CropData?>(null) }
         var suppressNextUpdateProps by remember { mutableStateOf(false) }
         var isCropStateReady by remember { mutableStateOf(false) }
-        val isApplyingSnap by remember(cropData.value, snapToState?.value) {
-            derivedStateOf {
-                val incoming = snapToState?.value
-                incoming != null && incoming != cropData.value
-            }
-        }
 
         val initialOverlayForReset = if (hasPendingRotation) null else snapToState?.value?.overlayRect?.toRect()
 
@@ -174,7 +168,7 @@ fun ImageCropper(
             } ?: run {
                 // If we have a previously applied data (e.g., from pending snap), re-apply it
                 lastAppliedData?.let { applied ->
-                    (cropState as? com.smarttoolfactory.cropper.state.CropState)?.requestSkipClampOnce()
+                    cropState.requestSkipClampOnce()
                     cropState.resetToData(applied)
                     isCropStateReady = true
                 } ?: run {
@@ -191,9 +185,7 @@ fun ImageCropper(
                     pendingSnap = incoming
                 } else if (incoming != cropState.cropData) {
                     // Ensure resetToData does not clamp/realign for this incoming state
-                    cropState?.let {
-                        it.requestSkipClampOnce()
-                    }
+                    cropState.requestSkipClampOnce()
                     cropState.resetToData(incoming)
                     lastAppliedData = incoming
                     suppressNextUpdateProps = true
@@ -206,9 +198,7 @@ fun ImageCropper(
             isCropStateReady = false
             pendingSnap?.let { data ->
                 if (data != cropState.cropData) {
-                    (cropState as? com.smarttoolfactory.cropper.state.CropState)?.let {
-                        it.requestSkipClampOnce()
-                    }
+                    cropState.requestSkipClampOnce()
                     cropState.resetToData(data)
                     lastAppliedData = data
                     suppressNextUpdateProps = true
@@ -220,7 +210,7 @@ fun ImageCropper(
             } ?: run {
                 // No pending snap; re-apply last stable state if exists
                 lastAppliedData?.let { applied ->
-                    cropState?.requestSkipClampOnce()
+                    cropState.requestSkipClampOnce()
                     cropState.resetToData(applied)
                     suppressNextUpdateProps = true
                     isCropStateReady = true
@@ -231,12 +221,10 @@ fun ImageCropper(
             }
         }
 
-        LaunchedEffect(imageVersion) {
+        LaunchedEffect(imageSizeVersion) {
             pendingSnap?.let { data ->
                 if (data != cropState.cropData) {
-                    cropState?.let {
-                        it.requestSkipClampOnce()
-                    }
+                    cropState.requestSkipClampOnce()
                     cropState.resetToData(data)
                     lastAppliedData = data
                     suppressNextUpdateProps = true
