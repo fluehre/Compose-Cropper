@@ -140,7 +140,8 @@ fun ImageCropper(
         val cropData = remember(resetKeys) { mutableStateOf<CropData?>(null) }
         var lastAppliedData by remember { mutableStateOf<CropData?>(null) }
         var suppressNextUpdateProps by remember { mutableStateOf(false) }
-        var isCropStateReady by remember { mutableStateOf(false) }
+        // Reset readiness immediately when reset keys change to avoid one-frame draws
+        var isCropStateReady by remember(resetKeys) { mutableStateOf(false) }
 
         val initialOverlayForReset = if (hasPendingRotation) null else snapToState?.value?.overlayRect?.toRect()
 
@@ -195,7 +196,6 @@ fun ImageCropper(
 
         LaunchedEffect(resetKeys) {
             // Keys changed (likely rotation). Hold rendering until we apply the right state.
-            isCropStateReady = false
             pendingSnap?.let { data ->
                 if (data != cropState.cropData) {
                     cropState.requestSkipClampOnce()
@@ -238,6 +238,14 @@ fun ImageCropper(
         val isHandleTouched by remember(cropState) {
             derivedStateOf {
                 cropState is DynamicCropState && handlesTouched(cropState.touchRegion)
+            }
+        }
+
+        // Track last stable draw area size to keep reset keys steady during pending rotation.
+        LaunchedEffect(imageWidthPx, imageHeightPx, hasPendingRotation) {
+            if (!hasPendingRotation) {
+                lastImageWidthPx = imageWidthPx
+                lastImageHeightPx = imageHeightPx
             }
         }
 
@@ -289,6 +297,14 @@ fun ImageCropper(
             }
         }
 
+        // During reset/apply, keep drawing last applied overlay rect to avoid a transient
+        // full-image overlay flicker.
+        val drawingOverlayRect = if (isCropStateReady) {
+            cropState.overlayRect
+        } else {
+            lastAppliedData?.overlayRect?.toRect() ?: cropState.overlayRect
+        }
+
         ImageCropper(
             modifier = imageModifier,
             visible = visible && isCropStateReady,
@@ -299,7 +315,7 @@ fun ImageCropper(
             imageWidthPx = imageWidthPx,
             imageHeightPx = imageHeightPx,
             handleSize = cropProperties.handleSize,
-            overlayRect = cropState.overlayRect,
+            overlayRect = drawingOverlayRect,
             cropType = cropType,
             cropOutline = cropOutline,
             cropStyle = cropStyle,
